@@ -41,7 +41,7 @@ test.beforeEach(async ({ page }) => {
     } else if (/\/schools\/\d+\/toggle-status$/.test(path)) {
       schools[0] = { ...schools[0], is_active: body.is_active }; data = { school: schools[0], message: "School access updated." };
     } else if (/\/schools\/\d+\/admins$/.test(path)) {
-      admins = [...admins, { ...body, id: "3", school: { id: "1", name: "Test school" }, role: "admin", status: "active" }];
+      admins = [...admins, { ...body, id: "3", school: { id: "1", name: "Test school" }, role: "admin", status: "invited" }];
       data = { school: { ...schools[0], admin_count: 2 }, message: "Admin created." };
     } else if (/\/schools\/\d+$/.test(path) && method === "PUT") {
       schools[0] = { ...schools[0], ...body }; data = { school: schools[0], message: "School saved." };
@@ -89,10 +89,12 @@ test("school and admin save workflows close dialogs and refresh records", async 
   await dialog.getByRole("combobox", { name: "School", exact: true }).selectOption("1");
   await dialog.getByLabel("Name", { exact: true }).fill("New admin");
   await dialog.getByLabel("Email", { exact: true }).fill("new@example.test");
-  await dialog.getByLabel("Password", { exact: true }).fill(syntheticPassword);
   await dialog.getByRole("button", { name: "Create Admin", exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByRole("cell", { name: "New admin", exact: true })).toBeVisible();
+  const createdAdminRow = page.getByRole("row").filter({ hasText: "New admin" });
+  await expect(createdAdminRow).toBeVisible();
+  await expect(createdAdminRow).toContainText("invited");
+  await expect(createdAdminRow.getByRole("button", { name: "Invite", exact: true })).toBeVisible();
   await page.getByRole("row").filter({ hasText: "School admin" }).getByRole("button", { name: "Edit", exact: true }).click();
   await dialog.getByLabel("Name", { exact: true }).fill("Renamed admin");
   await dialog.getByRole("button", { name: "Save Admin", exact: true }).click();
