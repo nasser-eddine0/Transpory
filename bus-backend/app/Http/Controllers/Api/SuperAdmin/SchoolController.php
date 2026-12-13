@@ -12,6 +12,7 @@ use App\Services\FirebaseMembershipSynchronizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class SchoolController extends Controller
@@ -161,18 +162,17 @@ class SchoolController extends Controller
                 'school_id' => ['required', 'integer', Rule::in([$school->id])],
                 'name' => ['required', 'string', 'max:255'],
                 'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
-                'password' => ['required', 'string', 'min:8'],
                 'phone' => ['nullable', 'string', 'max:40'],
             ]);
 
             $admin = User::create([
                 'name' => $validated['name'],
                 'email' => strtolower($validated['email']),
-                'password' => $validated['password'],
+                'password' => Str::random(64),
                 'phone' => $validated['phone'] ?? null,
                 'school_id' => $school->id,
                 'role' => 'admin',
-                'status' => 'active',
+                'status' => 'invited',
             ]);
 
             app(FirebaseMembershipSynchronizer::class)->enqueue($admin);
@@ -221,13 +221,14 @@ class SchoolController extends Controller
                 'password' => ['nullable', 'string', 'min:8'],
                 'school_id' => ['sometimes', 'nullable', 'integer', Rule::exists('schools', 'id')],
                 'role' => ['sometimes', Rule::in(['admin', 'super_admin'])],
-                'status' => ['required', Rule::in(['active', 'disabled'])],
+                'status' => ['required', Rule::in(['active', 'disabled', 'invited'])],
             ]);
 
             $before = $user->only(['name', 'email', 'phone', 'school_id', 'role', 'status']);
             $oldMembership = clone $user;
             $nextRole = $validated['role'] ?? $user->role;
             $nextSchoolId = array_key_exists('school_id', $validated) ? $validated['school_id'] : $user->school_id;
+            $nextStatus = $user->status === 'invited' ? 'invited' : $validated['status'];
 
             if ($nextRole === 'super_admin') {
                 $nextSchoolId = null;
@@ -236,15 +237,15 @@ class SchoolController extends Controller
                     $user,
                     $auditLogger,
                     'School administrators must belong to a school.',
-                    ['role' => $nextRole, 'school_id' => null, 'status' => $validated['status']],
+                    ['role' => $nextRole, 'school_id' => null, 'status' => $nextStatus],
                 );
             }
 
             $selfRemoval = $user->id === $request->user()->id
-                && ($nextRole !== 'super_admin' || $validated['status'] !== 'active');
+                && ($nextRole !== 'super_admin' || $nextStatus !== 'active');
             $lastSuperAdmin = $user->role === 'super_admin'
                 && $user->status === 'active'
-                && ($nextRole !== 'super_admin' || $validated['status'] !== 'active')
+                && ($nextRole !== 'super_admin' || $nextStatus !== 'active')
                 && User::query()->where('role', 'super_admin')->where('status', 'active')->count() <= 1;
 
             if ($selfRemoval || $lastSuperAdmin) {
@@ -254,7 +255,7 @@ class SchoolController extends Controller
                     $selfRemoval
                         ? 'You cannot disable or demote your current Super Admin account.'
                         : 'The last active Super Admin cannot be disabled or demoted.',
-                    ['role' => $nextRole, 'school_id' => $nextSchoolId, 'status' => $validated['status']],
+                    ['role' => $nextRole, 'school_id' => $nextSchoolId, 'status' => $nextStatus],
                 );
             }
 
@@ -264,7 +265,7 @@ class SchoolController extends Controller
                 'phone' => $validated['phone'] ?? null,
                 'school_id' => $nextSchoolId,
                 'role' => $nextRole,
-                'status' => $validated['status'],
+                'status' => $nextStatus,
             ]);
 
             if (! empty($validated['password'])) {
@@ -327,8 +328,8 @@ class SchoolController extends Controller
             return response()->json(['message' => 'Invite links can only be generated for school administrator accounts.'], 422);
         }
 
-        if ($user->status !== 'active') {
-            return response()->json(['message' => 'Cannot generate an invite link for an inactive administrator.'], 422);
+        if ($user->status !== 'invited') {
+            return response()->json(['message' => 'Invite links can only be generated for pending administrators.'], 422);
         }
 
         $invite = $this->createOneTimeInviteToken($user);

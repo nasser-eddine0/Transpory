@@ -23,7 +23,7 @@ Route::middleware('throttle.role:5,1')->group(function () {
 });
 Route::post('/stripe/webhook', [StripeWebhookController::class, 'handle']);
 
-Route::middleware(['auth:sanctum', 'school.owner'])->group(function () {
+Route::middleware(['auth:sanctum', 'active', 'school.owner'])->group(function () {
     Route::middleware(['role:driver', 'school.active', 'subscription.active'])->post('/driver/trip/ping-location', [TripController::class, 'pingLocation'])->middleware('throttle.role:120,1');
 
     Route::middleware('throttle.role:60,1')->group(function () {

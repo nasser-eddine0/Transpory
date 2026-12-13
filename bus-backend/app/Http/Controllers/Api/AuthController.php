@@ -41,7 +41,7 @@ class AuthController extends Controller
                 ->where('email', $email)
                 ->first();
 
-            if (! $user || $user->trashed() || $user->status !== 'active') {
+            if (! $user || $user->trashed() || $user->status !== 'invited') {
                 return false;
             }
 
@@ -55,6 +55,7 @@ class AuthController extends Controller
 
             $user->update([
                 'password' => $validated['password'],
+                'status' => 'active',
                 'email_verified_at' => $user->email_verified_at ?? now(),
             ]);
 

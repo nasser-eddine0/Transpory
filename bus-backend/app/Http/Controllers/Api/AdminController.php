@@ -81,8 +81,6 @@ class AdminController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:40'],
-            'password' => ['required', 'string', 'min:8'],
-            'status' => ['nullable', Rule::in(['active', 'disabled'])],
             'cin' => ['nullable', 'string', 'max:100'],
             'licenseExpiresAt' => ['nullable', 'date'],
             'busId' => ['nullable', 'integer', $this->tenantExists('buses', $schoolId)],
@@ -99,8 +97,8 @@ class AdminController extends Controller
                 'name' => $validated['name'],
                 'email' => strtolower($validated['email']),
                 'phone' => $validated['phone'] ?? null,
-                'password' => $validated['password'],
-                'status' => $validated['status'] ?? 'active',
+                'password' => Str::random(64),
+                'status' => 'invited',
                 'cin' => $validated['cin'] ?? null,
                 'license_expires_at' => $validated['licenseExpiresAt'] ?? null,
             ]);
@@ -140,7 +138,7 @@ class AdminController extends Controller
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'phone' => ['nullable', 'string', 'max:40'],
             'password' => ['nullable', 'string', 'min:8'],
-            'status' => ['required', Rule::in(['active', 'disabled'])],
+            'status' => ['required', Rule::in(['active', 'disabled', 'invited'])],
             'cin' => ['nullable', 'string', 'max:100'],
             'licenseExpiresAt' => ['nullable', 'date'],
             'busId' => ['nullable', 'integer', $this->tenantExists('buses', $schoolId)],
@@ -151,11 +149,12 @@ class AdminController extends Controller
             : null;
 
         DB::transaction(function () use ($validated, $user, $schoolId) {
+            $nextStatus = $user->status === 'invited' ? 'invited' : $validated['status'];
             $user->fill([
                 'name' => $validated['name'],
                 'email' => strtolower($validated['email']),
                 'phone' => $validated['phone'] ?? null,
-                'status' => $validated['status'],
+                'status' => $nextStatus,
                 'cin' => $validated['cin'] ?? null,
                 'license_expires_at' => $validated['licenseExpiresAt'] ?? null,
             ]);
@@ -164,10 +163,14 @@ class AdminController extends Controller
                 $user->password = $validated['password'];
             }
 
+            $accessChanged = $user->isDirty(['email', 'status']);
             $user->save();
+            if ($accessChanged) {
+                $user->tokens()->delete();
+            }
 
             if ($user->role === 'driver') {
-                $this->syncDriverBus($user, $validated['status'] === 'disabled' ? null : ($validated['busId'] ?? null), $schoolId);
+                $this->syncDriverBus($user, $nextStatus === 'disabled' ? null : ($validated['busId'] ?? null), $schoolId);
             }
 
             if ($user->role !== 'driver') {
@@ -227,8 +230,8 @@ class AdminController extends Controller
             return response()->json(['message' => 'School administrators cannot generate invite links for administrator accounts.'], 403);
         }
 
-        if ($user->status !== 'active') {
-            return response()->json(['message' => 'Cannot generate an invite link for an inactive user.'], 422);
+        if ($user->status !== 'invited') {
+            return response()->json(['message' => 'Invite links can only be generated for pending accounts.'], 422);
         }
 
         return response()->json($this->createOneTimeInviteToken($user));

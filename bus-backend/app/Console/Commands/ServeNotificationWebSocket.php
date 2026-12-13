@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Notification;
+use App\Models\User;
 use Illuminate\Console\Command;
 use Laravel\Sanctum\PersonalAccessToken;
 
@@ -259,6 +260,11 @@ class ServeNotificationWebSocket extends Command
             return null;
         }
 
-        return (int) $accessToken->tokenable_id;
+        $user = User::find((int) $accessToken->tokenable_id);
+        if (! $user || $user->trashed() || $user->status !== 'active') {
+            return null;
+        }
+
+        return (int) $user->id;
     }
 }

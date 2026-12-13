@@ -3,7 +3,7 @@ export const emptyUserForm = {
   email: "",
   phone: "",
   password: "",
-  status: "active",
+  status: "invited",
   cin: "",
   busId: "",
 };

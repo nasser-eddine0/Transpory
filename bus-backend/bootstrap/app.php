@@ -4,6 +4,7 @@ use App\Http\Middleware\EnsureSchoolActive;
 use App\Http\Middleware\EnsureSchoolResourceOwnership;
 use App\Http\Middleware\EnsureSubscriptionActive;
 use App\Http\Middleware\EnsureSuperAdmin;
+use App\Http\Middleware\EnsureActiveUser;
 use App\Http\Middleware\EnsureUserRole;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\ThrottleByRole;
@@ -33,6 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'school.active' => EnsureSchoolActive::class,
             'subscription.active' => EnsureSubscriptionActive::class,
             'super_admin' => EnsureSuperAdmin::class,
+            'active' => EnsureActiveUser::class,
             'throttle.role' => ThrottleByRole::class,
             'school.owner' => EnsureSchoolResourceOwnership::class,
         ]);

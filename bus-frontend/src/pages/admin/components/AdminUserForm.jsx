@@ -59,14 +59,7 @@ function AdminUserForm({ role, form, setForm, onSubmit, submitLabel, isSaving, b
           </label>
         </div>
       ) : null}
-      <div className="grid gap-4 md:grid-cols-2">
-        <input
-          className="app-input"
-          type="password"
-          placeholder={t("password")}
-          value={form.password}
-          onChange={(event) => setForm((current) => ({ ...current, password: event.target.value }))}
-        />
+      {form.status !== "invited" && (
         <select
           className="app-input"
           value={form.status}
@@ -75,7 +68,10 @@ function AdminUserForm({ role, form, setForm, onSubmit, submitLabel, isSaving, b
           <option value="active">{t("active")}</option>
           <option value="disabled">{t("disabled")}</option>
         </select>
-      </div>
+      )}
+      {!form.status || form.status === "active" || form.status === "disabled" ? null : (
+        <p className="text-sm text-muted">This account is pending invitation activation.</p>
+      )}
       <div className="flex justify-end gap-3">
         <ActionButton type="submit" disabled={isSaving}>
           {submitLabel}

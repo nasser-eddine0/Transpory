@@ -139,8 +139,14 @@ class AdminAccountCreationTest extends TestCase
             'school_id' => $school->id,
             'email' => 'client-admin@example.com',
             'role' => 'admin',
-            'status' => 'active',
+            'status' => 'invited',
         ]);
+
+        $this->postJson('/api/login', [
+            'email' => 'client-admin@example.com',
+            'password' => 'password123',
+            'role' => 'admin',
+        ])->assertUnauthorized();
     }
 
     public function test_super_admin_can_list_and_update_all_admin_accounts(): void
@@ -253,7 +259,7 @@ class AdminAccountCreationTest extends TestCase
             'email' => 'new-school-admin@example.com',
             'password' => 'temp-random-password',
             'role' => 'admin',
-            'status' => 'active',
+            'status' => 'invited',
         ]);
 
         $response = $this->actingAs($superAdmin, 'sanctum')

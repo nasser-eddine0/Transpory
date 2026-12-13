@@ -250,7 +250,7 @@ class AuthControllerTest extends TestCase
         $parent = User::factory()->create([
             'school_id' => $school->id,
             'role' => 'parent',
-            'status' => 'active',
+            'status' => 'invited',
             'email' => 'invited-parent@example.com',
             'password' => 'initial-random-secret',
         ]);
@@ -261,6 +261,17 @@ class AuthControllerTest extends TestCase
             ->assertJsonStructure(['email', 'token', 'expires_in_hours']);
 
         $token = $inviteResponse->json('token');
+
+        // Pending users cannot authenticate before redeeming the invitation.
+        $this->postJson('/api/login', [
+            'email' => 'invited-parent@example.com',
+            'password' => 'initial-random-secret',
+            'role' => 'parent',
+        ])->assertForbidden();
+
+        $this->actingAs($parent, 'sanctum')->getJson('/api/me')->assertForbidden();
+        $this->actingAs($parent, 'sanctum')->getJson('/api/firebase-token')->assertForbidden();
+        $this->actingAs($parent, 'sanctum')->getJson('/api/parent/dashboard')->assertForbidden();
 
         // Token is stored hashed, not plaintext
         $this->assertDatabaseHas('password_reset_tokens', [
@@ -275,6 +286,11 @@ class AuthControllerTest extends TestCase
             'password' => 'new-secure-password',
             'password_confirmation' => 'new-secure-password',
         ])->assertOk();
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'invited-parent@example.com',
+            'status' => 'active',
+        ]);
 
         // One-time token is deleted after use and cannot be reused
         $this->postJson('/api/activate-account', [
@@ -335,7 +351,7 @@ class AuthControllerTest extends TestCase
         $parent = User::factory()->create([
             'school_id' => $school->id,
             'role' => 'parent',
-            'status' => 'active',
+            'status' => 'invited',
             'email' => 'edge-parent@example.com',
         ]);
 
@@ -361,6 +377,12 @@ class AuthControllerTest extends TestCase
             'password' => 'new-secure-password',
             'password_confirmation' => 'new-secure-password',
         ])->assertUnprocessable();
+
+        $this->postJson('/api/login', [
+            'email' => $parent->email,
+            'password' => 'new-secure-password',
+            'role' => 'parent',
+        ])->assertUnauthorized();
     }
 
     public function test_school_admin_can_revoke_only_same_school_invitation(): void
@@ -374,7 +396,7 @@ class AuthControllerTest extends TestCase
             'is_active' => true, 'subscription_status' => 'active',
         ]);
         $adminA = User::factory()->create(['school_id' => $schoolA->id, 'role' => 'admin', 'status' => 'active']);
-        $parentA = User::factory()->create(['school_id' => $schoolA->id, 'role' => 'parent', 'status' => 'active']);
+        $parentA = User::factory()->create(['school_id' => $schoolA->id, 'role' => 'parent', 'status' => 'invited']);
         $parentB = User::factory()->create(['school_id' => $schoolB->id, 'role' => 'parent', 'status' => 'active']);
 
         $this->actingAs($adminA, 'sanctum')
@@ -390,6 +412,11 @@ class AuthControllerTest extends TestCase
             ->deleteJson("/api/admin/users/{$parentA->id}/invite-link")
             ->assertOk();
         $this->assertDatabaseMissing('password_reset_tokens', ['email' => $parentA->email]);
+        $this->postJson('/api/login', [
+            'email' => $parentA->email,
+            'password' => 'password',
+            'role' => 'parent',
+        ])->assertForbidden();
     }
 
     public function test_api_responses_include_security_headers(): void

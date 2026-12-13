@@ -426,8 +426,8 @@ function SuperAdminDashboard() {
     event.preventDefault();
     if (!adminSchool) return;
     if (pendingWrites.current.has("admin")) return;
-    if (!adminForm.name.trim() || !adminForm.email.trim() || !adminForm.password.trim()) {
-      toast.error("Name, email, and password are required.");
+    if (!adminForm.name.trim() || !adminForm.email.trim()) {
+      toast.error("Name and email are required.");
       return;
     }
 
@@ -439,7 +439,6 @@ function SuperAdminDashboard() {
         name: adminForm.name.trim(),
         email: adminForm.email.trim().toLowerCase(),
         phone: adminForm.phone.trim() || null,
-        password: adminForm.password,
       });
 
       const nextSchool = normalizeSchool(response.data.school);
@@ -824,7 +823,7 @@ function SuperAdminDashboard() {
                     </td>
                     <td className="px-5 py-4 text-right">
                       <div className="inline-flex items-center gap-2">
-                        {admin.role === "admin" && admin.status === "active" ? (
+                        {admin.role === "admin" && admin.status === "invited" ? (
                           <button type="button" onClick={() => handleInviteAdmin(admin)} className="inline-flex h-9 items-center gap-2 rounded-full border border-emerald-200 bg-white px-3 text-sm font-semibold text-emerald-700 hover:bg-emerald-50">
                             <FiLink /> Invite
                           </button>
@@ -985,7 +984,7 @@ function SuperAdminDashboard() {
               <TextInput label="Name" value={adminForm.name} onChange={(value) => setAdminForm((current) => ({ ...current, name: value }))} required />
               <TextInput label="Email" type="email" value={adminForm.email} onChange={(value) => setAdminForm((current) => ({ ...current, email: value }))} required />
               <TextInput label="Phone" value={adminForm.phone} onChange={(value) => setAdminForm((current) => ({ ...current, phone: value }))} />
-              <TextInput label="Password" type="password" minLength={8} value={adminForm.password} onChange={(value) => setAdminForm((current) => ({ ...current, password: value }))} required />
+              <p className="text-sm leading-6 text-muted">The administrator will create a password after redeeming the invitation.</p>
             </div>
             <ModalActions onCancel={closeAdminModal} saving={savingAdmin} label="Create Admin" savingLabel="Creating..." />
           </form>

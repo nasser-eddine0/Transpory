@@ -137,7 +137,7 @@ class TenantIsolationTest extends TestCase
         ]);
     }
 
-    public function test_school_admin_cannot_create_disabled_driver_already_assigned_to_bus(): void
+    public function test_school_admin_creates_pending_driver_without_assigning_bus(): void
     {
         [$school, , $admin] = $this->tenantFixture();
 
@@ -162,8 +162,14 @@ class TenantIsolationTest extends TestCase
         $this->assertDatabaseHas('users', [
             'email' => 'new-disabled-driver@example.com',
             'role' => 'driver',
-            'status' => 'disabled',
+            'status' => 'invited',
         ]);
+
+        $this->postJson('/api/login', [
+            'email' => 'new-disabled-driver@example.com',
+            'password' => 'password123',
+            'role' => 'driver',
+        ])->assertUnauthorized();
 
         $this->assertDatabaseHas('buses', [
             'id' => $bus->id,
