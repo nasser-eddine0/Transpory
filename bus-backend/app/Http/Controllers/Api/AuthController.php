@@ -41,7 +41,7 @@ class AuthController extends Controller
                 ->where('email', $email)
                 ->first();
 
-            if (! $user || $user->trashed() || $user->status !== 'invited') {
+            if (! $user || $user->trashed() || ! in_array($user->status, ['active', 'invited'], true)) {
                 return false;
             }
 

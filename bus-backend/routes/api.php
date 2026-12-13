@@ -62,7 +62,6 @@ Route::middleware(['auth:sanctum', 'active', 'school.owner'])->group(function ()
         Route::put('/users/{user}', [AdminController::class, 'updateUser']);
         Route::post('/users/{user}/disable', [AdminController::class, 'disableUser']);
         Route::post('/users/{user}/invite-link', [AdminController::class, 'generateInviteLink']);
-        Route::delete('/users/{user}/invite-link', [AdminController::class, 'revokeInvite']);
         Route::delete('/users/{user}', [AdminController::class, 'destroyUser']);
 
         Route::post('/students', [AdminController::class, 'storeStudent']);

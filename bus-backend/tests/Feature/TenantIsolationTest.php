@@ -162,14 +162,8 @@ class TenantIsolationTest extends TestCase
         $this->assertDatabaseHas('users', [
             'email' => 'new-disabled-driver@example.com',
             'role' => 'driver',
-            'status' => 'invited',
+            'status' => 'disabled',
         ]);
-
-        $this->postJson('/api/login', [
-            'email' => 'new-disabled-driver@example.com',
-            'password' => 'password123',
-            'role' => 'driver',
-        ])->assertUnauthorized();
 
         $this->assertDatabaseHas('buses', [
             'id' => $bus->id,

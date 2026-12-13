@@ -81,6 +81,8 @@ function UsersPage({ drivers, parents, buses, onRefresh, setBootstrap }) {
           name: form.name.trim(),
           email: form.email.trim(),
           phone: form.phone.trim(),
+          password: form.password.trim(),
+          status: form.status,
           cin: form.cin.trim(),
           licenseExpiresAt: activeRole === "driver" ? (form.licenseExpiresAt || null) : null,
           busId: form.busId ? Number(form.busId) : null,
@@ -267,7 +269,7 @@ function UsersPage({ drivers, parents, buses, onRefresh, setBootstrap }) {
           )}
           {selectedIds.length > 0 && (
             <>
-              {activeRole !== 'admin' && currentItems.some((item) => selectedIds.includes(item.id) && item.status === 'invited') && (
+              {activeRole !== 'admin' && (
                 <button
                   type="button"
                   onClick={handleBulkSendWhatsApp}
@@ -314,7 +316,7 @@ function UsersPage({ drivers, parents, buses, onRefresh, setBootstrap }) {
                 </div>
               </div>
               <div className="flex gap-3">
-                {activeRole !== 'admin' && user.status === 'invited' && (
+                {activeRole !== 'admin' && (
                   <ActionButton 
                     onClick={() => handleSendWhatsApp(user)} 
                     className="bg-[#25D366]/10 border border-[#25D366]/30 text-[#25D366] hover:bg-[#25D366]/20"

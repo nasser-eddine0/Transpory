@@ -6,11 +6,56 @@ use App\Models\School;
 use App\Models\User;
 use App\Services\FirebaseService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class AdminAccountCreationTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_school_admin_creates_active_school_users_with_admin_selected_password(): void
+    {
+        $school = School::create([
+            'name' => 'Credential Workflow School',
+            'subdomain' => 'credential-workflow-school',
+            'max_buses' => 5,
+            'is_active' => true,
+            'subscription_status' => 'active',
+        ]);
+
+        $admin = User::create([
+            'school_id' => $school->id,
+            'name' => 'School Admin',
+            'email' => 'credential-admin@example.com',
+            'password' => 'password123',
+            'role' => 'admin',
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->postJson('/api/admin/users', [
+                'role' => 'parent',
+                'name' => 'Parent User',
+                'email' => 'parent-user@example.com',
+                'password' => 'ParentPass123!',
+                'status' => 'active',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('user.status', 'active');
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'parent-user@example.com',
+            'role' => 'parent',
+            'status' => 'active',
+        ]);
+
+        $this->postJson('/api/login', [
+            'email' => 'parent-user@example.com',
+            'password' => 'ParentPass123!',
+            'role' => 'parent',
+        ])->assertOk()->assertJsonStructure(['access_token']);
+    }
 
     public function test_school_admin_cannot_create_admin_accounts(): void
     {
@@ -284,5 +329,197 @@ class AdminAccountCreationTest extends TestCase
             'password' => 'AdminChosenPass123!',
             'role' => 'admin',
         ])->assertOk()->assertJsonStructure(['access_token']);
+    }
+
+    public function test_invited_school_admin_cannot_use_protected_access_before_activation(): void
+    {
+        $school = School::create([
+            'name' => 'Pending Admin School',
+            'subdomain' => 'pending-admin-school',
+            'max_buses' => 5,
+            'is_active' => true,
+            'subscription_status' => 'active',
+        ]);
+
+        $admin = User::create([
+            'school_id' => $school->id,
+            'name' => 'Pending Admin',
+            'email' => 'pending-admin@example.com',
+            'password' => 'random-unusable-password',
+            'role' => 'admin',
+            'status' => 'invited',
+        ]);
+
+        $this->postJson('/api/login', [
+            'email' => $admin->email,
+            'password' => 'random-unusable-password',
+            'role' => 'admin',
+        ])->assertForbidden();
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson('/api/me')
+            ->assertForbidden()
+            ->assertJson(['message' => 'This account is disabled.']);
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson('/api/firebase-token')
+            ->assertForbidden();
+    }
+
+    public function test_school_admin_can_still_send_optional_activation_link_to_active_school_user(): void
+    {
+        $school = School::create([
+            'name' => 'Optional Link School',
+            'subdomain' => 'optional-link-school',
+            'max_buses' => 5,
+            'is_active' => true,
+            'subscription_status' => 'active',
+        ]);
+
+        $admin = User::create([
+            'school_id' => $school->id,
+            'name' => 'School Admin',
+            'email' => 'optional-link-admin@example.com',
+            'password' => 'password123',
+            'role' => 'admin',
+            'status' => 'active',
+        ]);
+        $parent = User::create([
+            'school_id' => $school->id,
+            'name' => 'Existing Parent',
+            'email' => 'existing-parent@example.com',
+            'password' => 'old-password',
+            'role' => 'parent',
+            'status' => 'active',
+        ]);
+
+        $token = $this->actingAs($admin, 'sanctum')
+            ->postJson("/api/admin/users/{$parent->id}/invite-link")
+            ->assertOk()
+            ->json('token');
+
+        $this->postJson('/api/activate-account', [
+            'email' => $parent->email,
+            'token' => $token,
+            'password' => 'replacement-password',
+            'password_confirmation' => 'replacement-password',
+        ])->assertOk();
+
+        $this->postJson('/api/login', [
+            'email' => $parent->email,
+            'password' => 'replacement-password',
+            'role' => 'parent',
+        ])->assertOk()->assertJsonStructure(['access_token']);
+    }
+
+    public function test_school_admin_activation_rejects_wrong_binding_expiry_revocation_and_replay(): void
+    {
+        $school = School::create([
+            'name' => 'Activation Boundary School',
+            'subdomain' => 'activation-boundary-school',
+            'max_buses' => 5,
+            'is_active' => true,
+            'subscription_status' => 'active',
+        ]);
+        $otherSchool = School::create([
+            'name' => 'Other Activation School',
+            'subdomain' => 'other-activation-school',
+            'max_buses' => 5,
+            'is_active' => true,
+            'subscription_status' => 'active',
+        ]);
+        $superAdmin = User::create([
+            'name' => 'Super Admin',
+            'email' => 'activation-boundary-super@example.com',
+            'password' => 'password123',
+            'role' => 'super_admin',
+            'status' => 'active',
+        ]);
+        $invited = User::create([
+            'school_id' => $school->id,
+            'name' => 'Invited Admin',
+            'email' => 'invited-boundary@example.com',
+            'password' => 'random-secret',
+            'role' => 'admin',
+            'status' => 'invited',
+        ]);
+        $otherInvited = User::create([
+            'school_id' => $otherSchool->id,
+            'name' => 'Other Invited Admin',
+            'email' => 'other-invited-boundary@example.com',
+            'password' => 'random-secret',
+            'role' => 'admin',
+            'status' => 'invited',
+        ]);
+
+        $token = $this->actingAs($superAdmin, 'sanctum')
+            ->postJson("/api/super-admin/admins/{$invited->id}/invite-link")
+            ->assertOk()
+            ->json('token');
+
+        // The token cannot be transferred to another email or tenant.
+        $this->postJson('/api/activate-account', [
+            'email' => $otherInvited->email,
+            'token' => $token,
+            'password' => 'BoundaryPass123!',
+            'password_confirmation' => 'BoundaryPass123!',
+        ])->assertUnprocessable();
+
+        $this->postJson('/api/activate-account', [
+            'email' => $invited->email,
+            'token' => $token,
+            'password' => 'BoundaryPass123!',
+            'password_confirmation' => 'BoundaryPass123!',
+        ])->assertOk();
+
+        // One-time redemption cannot be replayed to reset credentials again.
+        $this->postJson('/api/activate-account', [
+            'email' => $invited->email,
+            'token' => $token,
+            'password' => 'BoundaryPass456!',
+            'password_confirmation' => 'BoundaryPass456!',
+        ])->assertUnprocessable();
+
+        $expired = User::create([
+            'school_id' => $school->id,
+            'name' => 'Expired Admin',
+            'email' => 'expired-boundary@example.com',
+            'password' => 'random-secret',
+            'role' => 'admin',
+            'status' => 'invited',
+        ]);
+        $expiredToken = $this->actingAs($superAdmin, 'sanctum')
+            ->postJson("/api/super-admin/admins/{$expired->id}/invite-link")
+            ->json('token');
+        DB::table('password_reset_tokens')->where('email', $expired->email)->update([
+            'created_at' => Carbon::now()->subHours(25),
+        ]);
+        $this->postJson('/api/activate-account', [
+            'email' => $expired->email,
+            'token' => $expiredToken,
+            'password' => 'BoundaryPass123!',
+            'password_confirmation' => 'BoundaryPass123!',
+        ])->assertUnprocessable();
+
+        $revoked = User::create([
+            'school_id' => $school->id,
+            'name' => 'Revoked Admin',
+            'email' => 'revoked-boundary@example.com',
+            'password' => 'random-secret',
+            'role' => 'admin',
+            'status' => 'invited',
+        ]);
+        $revokedToken = $this->actingAs($superAdmin, 'sanctum')
+            ->postJson("/api/super-admin/admins/{$revoked->id}/invite-link")
+            ->json('token');
+        $this->actingAs($superAdmin, 'sanctum')
+            ->deleteJson("/api/super-admin/admins/{$revoked->id}/invite-link")
+            ->assertOk();
+        $this->postJson('/api/activate-account', [
+            'email' => $revoked->email,
+            'token' => $revokedToken,
+            'password' => 'BoundaryPass123!',
+            'password_confirmation' => 'BoundaryPass123!',
+        ])->assertUnprocessable();
     }
 }
