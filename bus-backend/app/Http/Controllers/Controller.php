@@ -26,7 +26,7 @@ abstract class Controller
         DB::table('password_reset_tokens')->updateOrInsert(
             ['email' => $email],
             [
-                'token' => hash('sha256', $plainToken),
+                'token' => $this->inviteTokenHash($plainToken, $user),
                 'created_at' => now(),
             ]
         );
@@ -36,6 +36,16 @@ abstract class Controller
             'token' => $plainToken,
             'expires_in_hours' => 24,
         ];
+    }
+
+    protected function inviteTokenHash(string $plainToken, User $user): string
+    {
+        return hash('sha256', implode('|', [
+            $plainToken,
+            strtolower($user->email),
+            (string) ($user->school_id ?? 'platform'),
+            (string) $user->role,
+        ]));
     }
     /**
      * Project a realtime event to Firebase, recording a durable retry job if projection fails.

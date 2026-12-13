@@ -345,6 +345,16 @@ class SchoolController extends Controller
         return response()->json($invite);
     }
 
+    public function revokeAdminInvite(User $user): JsonResponse
+    {
+        if ($user->role !== 'admin') {
+            return response()->json(['message' => 'Invitation not found.'], 404);
+        }
+
+        DB::table('password_reset_tokens')->where('email', strtolower($user->email))->delete();
+        return response()->json(['message' => 'Invitation revoked.']);
+    }
+
     public function destroyAdmin(User $user, AuditLogger $auditLogger): JsonResponse
     {
         return DB::transaction(function () use ($user, $auditLogger) {

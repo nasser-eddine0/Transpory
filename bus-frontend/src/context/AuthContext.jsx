@@ -116,16 +116,6 @@ export function AuthProvider({ children }) {
       return completeAuthSession(response.data);
     }, [completeAuthSession]);
 
-  const signUp = useCallback(async (payload) => {
-    const response = await api.post("/register", payload);
-    localStorage.setItem("token", response.data.access_token);
-    const nextUser = normalizeUser(response.data.user);
-    localStorage.setItem("auth_user", JSON.stringify(nextUser));
-    setUser(nextUser);
-    setLoading(false);
-    return nextUser;
-  }, []);
-
     const signOut = useCallback(async () => {
       try {
         await api.post("/logout");
@@ -156,11 +146,10 @@ export function AuthProvider({ children }) {
       studentId: user?.studentId || null,
       signIn,
       verifyTwoFactor,
-      signUp,
       signOut,
       refreshProfile,
     };
-  }, [loading, refreshProfile, signIn, signOut, signUp, user, verifyTwoFactor]);
+  }, [loading, refreshProfile, signIn, signOut, user, verifyTwoFactor]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

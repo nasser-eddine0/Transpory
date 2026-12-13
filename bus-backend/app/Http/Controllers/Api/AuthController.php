@@ -17,34 +17,6 @@ use Illuminate\Validation\Rule;
 
 class AuthController extends Controller
 {
-    public function register(Request $request): JsonResponse
-    {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8'],
-            'phone' => ['nullable', 'string', 'max:40'],
-            'role' => ['nullable', Rule::in(['parent'])],
-        ]);
-
-        $user = User::create([
-            'name' => $validated['name'],
-            'email' => strtolower($validated['email']),
-            'password' => $validated['password'],
-            'phone' => $validated['phone'] ?? null,
-            'role' => 'parent',
-            'status' => 'active',
-        ]);
-
-        $token = $user->createToken('auth_token')->plainTextToken;
-
-        return response()->json([
-            'access_token' => $token,
-            'token_type' => 'Bearer',
-            'user' => $this->serializeUser($user),
-        ], 201);
-    }
-
     public function activateAccount(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -54,19 +26,13 @@ class AuthController extends Controller
         ]);
 
         $email = strtolower(trim($validated['email']));
-        $tokenHash = hash('sha256', $validated['token']);
-
-        $activated = DB::transaction(function () use ($email, $tokenHash, $validated): bool {
+        $activated = DB::transaction(function () use ($email, $validated): bool {
             $record = DB::table('password_reset_tokens')
                 ->where('email', $email)
                 ->lockForUpdate()
                 ->first();
 
             if (! $record || ! $record->created_at || Carbon::parse($record->created_at)->addHours(24)->isPast()) {
-                return false;
-            }
-
-            if (! hash_equals((string) $record->token, $tokenHash)) {
                 return false;
             }
 
@@ -80,6 +46,10 @@ class AuthController extends Controller
             }
 
             if ($user->school_id !== null && ! $user->school?->is_active) {
+                return false;
+            }
+
+            if (! hash_equals((string) $record->token, $this->inviteTokenHash($validated['token'], $user))) {
                 return false;
             }
 

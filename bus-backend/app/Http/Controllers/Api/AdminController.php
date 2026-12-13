@@ -234,6 +234,17 @@ class AdminController extends Controller
         return response()->json($this->createOneTimeInviteToken($user));
     }
 
+    public function revokeInvite(Request $request, User $user): JsonResponse
+    {
+        $schoolId = $this->tenantSchoolId($request);
+        if ((int) $user->school_id !== $schoolId || in_array($user->role, ['admin', 'super_admin'], true)) {
+            return response()->json(['message' => 'User not found.'], 404);
+        }
+
+        DB::table('password_reset_tokens')->where('email', strtolower($user->email))->delete();
+        return response()->json(['message' => 'Invitation revoked.']);
+    }
+
     public function destroyUser(Request $request, User $user): JsonResponse
     {
         $schoolId = $this->tenantSchoolId($request);

@@ -17,7 +17,6 @@ use App\Http\Controllers\Api\TripHandoverController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('throttle.role:5,1')->group(function () {
-    Route::post('/register', [AuthController::class, 'register']);
     Route::post('/login', [AuthController::class, 'login']);
     Route::post('/login/verify-2fa', [AuthController::class, 'verifyTwoFactor']);
     Route::post('/activate-account', [AuthController::class, 'activateAccount']);
@@ -53,6 +52,7 @@ Route::middleware(['auth:sanctum', 'school.owner'])->group(function () {
         Route::post('/schools/{school}/admins', [SchoolController::class, 'storeAdmin']);
         Route::put('/admins/{user}', [SchoolController::class, 'updateAdmin']);
         Route::post('/admins/{user}/invite-link', [SchoolController::class, 'generateAdminInviteLink']);
+        Route::delete('/admins/{user}/invite-link', [SchoolController::class, 'revokeAdminInvite']);
         Route::delete('/admins/{user}', [SchoolController::class, 'destroyAdmin']);
     });
 
@@ -62,6 +62,7 @@ Route::middleware(['auth:sanctum', 'school.owner'])->group(function () {
         Route::put('/users/{user}', [AdminController::class, 'updateUser']);
         Route::post('/users/{user}/disable', [AdminController::class, 'disableUser']);
         Route::post('/users/{user}/invite-link', [AdminController::class, 'generateInviteLink']);
+        Route::delete('/users/{user}/invite-link', [AdminController::class, 'revokeInvite']);
         Route::delete('/users/{user}', [AdminController::class, 'destroyUser']);
 
         Route::post('/students', [AdminController::class, 'storeStudent']);

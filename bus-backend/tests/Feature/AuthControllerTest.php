@@ -15,7 +15,7 @@ class AuthControllerTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_user_can_register()
+    public function test_public_registration_is_disabled(): void
     {
         $response = $this->postJson('/api/register', [
             'name' => 'John Doe',
@@ -25,23 +25,11 @@ class AuthControllerTest extends TestCase
             'role' => 'parent',
         ]);
 
-        $response->assertStatus(201)
-            ->assertJsonStructure([
-                'access_token',
-                'token_type',
-                'user' => [
-                    'id', 'name', 'email', 'role', 'status'
-                ]
-            ]);
-
-        $this->assertDatabaseHas('users', [
-            'email' => 'john@example.com',
-            'role' => 'parent',
-            'status' => 'active',
-        ]);
+        $response->assertNotFound();
+        $this->assertDatabaseMissing('users', ['email' => 'john@example.com']);
     }
 
-    public function test_registration_fails_with_duplicate_email()
+    public function test_public_registration_is_not_reenabled_for_existing_email(): void
     {
         User::factory()->create([
             'email' => 'john@example.com',
@@ -53,8 +41,7 @@ class AuthControllerTest extends TestCase
             'password' => 'password',
         ]);
 
-        $response->assertStatus(422)
-            ->assertJsonValidationErrors(['email']);
+        $response->assertNotFound();
     }
 
     public function test_user_can_login_with_correct_credentials()
@@ -276,7 +263,7 @@ class AuthControllerTest extends TestCase
         // Token is stored hashed, not plaintext
         $this->assertDatabaseHas('password_reset_tokens', [
             'email' => 'invited-parent@example.com',
-            'token' => hash('sha256', $token),
+            'token' => hash('sha256', implode('|', [$token, 'invited-parent@example.com', (string) $school->id, 'parent'])),
         ]);
 
         // User activates account with new password

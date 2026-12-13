@@ -11,7 +11,7 @@ class AuthAccessTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_public_registration_creates_parent_accounts_only(): void
+    public function test_public_registration_is_disabled(): void
     {
         $response = $this->postJson('/api/register', [
             'name' => 'Parent User',
@@ -20,18 +20,11 @@ class AuthAccessTest extends TestCase
             'role' => 'parent',
         ]);
 
-        $response
-            ->assertCreated()
-            ->assertJsonPath('user.role', 'parent')
-            ->assertJsonStructure(['access_token', 'user' => ['id', 'name', 'email', 'role']]);
-
-        $this->assertDatabaseHas('users', [
-            'email' => 'parent@example.com',
-            'role' => 'parent',
-        ]);
+        $response->assertNotFound();
+        $this->assertDatabaseMissing('users', ['email' => 'parent@example.com']);
     }
 
-    public function test_public_registration_rejects_admin_role(): void
+    public function test_public_registration_cannot_be_used_to_create_admins(): void
     {
         $response = $this->postJson('/api/register', [
             'name' => 'Fake Admin',
@@ -40,7 +33,7 @@ class AuthAccessTest extends TestCase
             'role' => 'admin',
         ]);
 
-        $response->assertUnprocessable()->assertJsonValidationErrors('role');
+        $response->assertNotFound();
 
         $this->assertDatabaseMissing('users', [
             'email' => 'fake-admin@example.com',
