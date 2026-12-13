@@ -7,6 +7,8 @@ use App\Models\User;
 use App\Models\FirebaseSyncFailure;
 use App\Services\FirebaseService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Mockery;
 use Tests\TestCase;
@@ -318,6 +320,76 @@ class AuthControllerTest extends TestCase
         $this->actingAs($adminA, 'sanctum')
             ->postJson("/api/admin/users/{$parentB->id}/invite-link")
             ->assertNotFound();
+    }
+
+    public function test_invitation_rejects_wrong_email_and_expired_token(): void
+    {
+        $school = \App\Models\School::create([
+            'name' => 'Invite Edge School',
+            'subdomain' => 'invite-edge-school',
+            'max_buses' => 10,
+            'is_active' => true,
+            'subscription_status' => 'active',
+        ]);
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => 'admin', 'status' => 'active']);
+        $parent = User::factory()->create([
+            'school_id' => $school->id,
+            'role' => 'parent',
+            'status' => 'active',
+            'email' => 'edge-parent@example.com',
+        ]);
+
+        $token = $this->actingAs($admin, 'sanctum')
+            ->postJson("/api/admin/users/{$parent->id}/invite-link")
+            ->assertOk()
+            ->json('token');
+
+        $this->postJson('/api/activate-account', [
+            'email' => 'different@example.com',
+            'token' => $token,
+            'password' => 'new-secure-password',
+            'password_confirmation' => 'new-secure-password',
+        ])->assertUnprocessable();
+
+        DB::table('password_reset_tokens')
+            ->where('email', $parent->email)
+            ->update(['created_at' => Carbon::now()->subHours(25)]);
+
+        $this->postJson('/api/activate-account', [
+            'email' => $parent->email,
+            'token' => $token,
+            'password' => 'new-secure-password',
+            'password_confirmation' => 'new-secure-password',
+        ])->assertUnprocessable();
+    }
+
+    public function test_school_admin_can_revoke_only_same_school_invitation(): void
+    {
+        $schoolA = \App\Models\School::create([
+            'name' => 'Revoke A', 'subdomain' => 'revoke-a', 'max_buses' => 5,
+            'is_active' => true, 'subscription_status' => 'active',
+        ]);
+        $schoolB = \App\Models\School::create([
+            'name' => 'Revoke B', 'subdomain' => 'revoke-b', 'max_buses' => 5,
+            'is_active' => true, 'subscription_status' => 'active',
+        ]);
+        $adminA = User::factory()->create(['school_id' => $schoolA->id, 'role' => 'admin', 'status' => 'active']);
+        $parentA = User::factory()->create(['school_id' => $schoolA->id, 'role' => 'parent', 'status' => 'active']);
+        $parentB = User::factory()->create(['school_id' => $schoolB->id, 'role' => 'parent', 'status' => 'active']);
+
+        $this->actingAs($adminA, 'sanctum')
+            ->postJson("/api/admin/users/{$parentA->id}/invite-link")
+            ->assertOk();
+        $this->actingAs($adminA, 'sanctum')
+            ->postJson("/api/admin/users/{$parentB->id}/invite-link")
+            ->assertNotFound();
+        $this->actingAs($adminA, 'sanctum')
+            ->deleteJson("/api/admin/users/{$parentB->id}/invite-link")
+            ->assertNotFound();
+        $this->actingAs($adminA, 'sanctum')
+            ->deleteJson("/api/admin/users/{$parentA->id}/invite-link")
+            ->assertOk();
+        $this->assertDatabaseMissing('password_reset_tokens', ['email' => $parentA->email]);
     }
 
     public function test_api_responses_include_security_headers(): void
