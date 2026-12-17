@@ -6,6 +6,7 @@ use App\Http\Middleware\EnsureSubscriptionActive;
 use App\Http\Middleware\EnsureSuperAdmin;
 use App\Http\Middleware\EnsureUserRole;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\LimitDemoRequestPayload;
 use App\Http\Middleware\ThrottleByRole;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Application;
@@ -29,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(SecurityHeaders::class);
 
         $middleware->alias([
+            'demo.payload' => LimitDemoRequestPayload::class,
             'role' => EnsureUserRole::class,
             'school.active' => EnsureSchoolActive::class,
             'subscription.active' => EnsureSubscriptionActive::class,

@@ -1,5 +1,13 @@
 # Testing and Verification
 
+## Demo-request workflow verification (2026-12-17)
+
+- Focused Laravel demo tests: 12 passed, 53 assertions, SQLite in-memory. The complete suite on this main-based integration has 7 failures, 10 PostgreSQL-specific skips, and 186 passes (872 assertions); all 7 failing tests also fail on the untouched `origin/main` baseline (which has 174 passes and 819 assertions). Failures are existing public-registration/invitation expectations, not changed by the demo diff.
+- Landing production build passed; Oxlint and 4-locale/59-key translation parity passed. Playwright modal states passed for double-click suppression, payload, native validation, 201, 422, 429, 503, network failure and retry.
+- Local production-build-to-Laravel E2E passed: only `http://127.0.0.1:8000/api/demo-requests` was called; 201 displayed success, repeat submission displayed 429, and the isolated SQLite row was verified with status `new` and UTF-8 fleet text. Notifications now default off and skip log/array mailers; the lead persists in either case.
+- `npm run check:seo` passed JS-disabled SEO, interactive rendering, direct loads, normal/cache-disabled refresh for all locales, Arabic first-frame handoff geometry, French-to-Arabic switch, sitemap and robots checks.
+- `git diff --check` passed in both repositories. No Render/Cloudflare configuration or deployment was changed. Production backend URL is not present in checked-in source/history; set the Pages build variable only after the Render hostname is independently confirmed.
+
 ## Super-Admin Console Verification (2026-10-15)
 
 - Laravel suite: 68 tests passed, 256 assertions, using SQLite memory. Added disabled super-admin read/write denial and audit severity validation/filtering regressions.

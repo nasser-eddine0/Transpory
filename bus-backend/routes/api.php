@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ChatController;
 use App\Http\Controllers\Api\DriverController;
+use App\Http\Controllers\Api\DemoRequestController;
 use App\Http\Controllers\Api\ParentController;
 use App\Http\Controllers\Api\SchoolAdmin\BillingController;
 use App\Http\Controllers\Api\SchoolAdmin\SecurityController as SchoolAdminSecurityController;
@@ -15,6 +16,9 @@ use App\Http\Controllers\Api\SuperAdmin\SchoolController;
 use App\Http\Controllers\Api\TripController;
 use App\Http\Controllers\Api\TripHandoverController;
 use Illuminate\Support\Facades\Route;
+
+Route::post('/demo-requests', [DemoRequestController::class, 'store'])
+    ->middleware(['demo.payload', 'throttle:demo-requests']);
 
 Route::middleware('throttle.role:5,1')->group(function () {
     Route::post('/register', [AuthController::class, 'register']);

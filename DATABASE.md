@@ -86,3 +86,6 @@ Individual FKs do not enforce matching school_id across referenced entities. `Be
 Use forward migrations and review MySQL/SQLite differences. Historical migrations add then drop `default_password`; do not reintroduce plaintext passwords. User passwords are hashed; Sanctum stores token hashes. Location/CIN/contact columns have no encryption casts.
 
 Presence disables automatic timestamps despite timestamp columns; bulk start inserts populate them while other paths may not. Both home_lat/home_lng and latitude/longitude exist. SQL bus capacity/type defaults (20/pickup) differ from API defaults (24/aller). Actual deployed schema, orphan data, encryption at rest, and restore behavior are unverified.
+# Landing-page demo requests
+
+Migration `2026_12_17_000001_create_demo_requests_table` creates `demo_requests`: auto ID, `school_name` varchar(160), `city` varchar(40), `email` varchar(254), `fleet_size` varchar(32), `status` varchar(16) defaulting to `new`, timestamps, and an `(email, created_at)` index. Leads are retained in SQL before the internal email notification is attempted; notification delivery failure does not roll back the row. No retention/deletion schedule is implemented yet.

@@ -54,6 +54,10 @@ Reference frameworks: [OWASP ASVS 5.0](https://owasp.org/www-project-application
 
 `/chat`, `/me`, `/firebase-token` use auth/school.owner/throttle, not role/status/school/subscription middleware. Disabled users whose tokens remain can reach them; Firebase membership active=false still denies their RTDB reads when synchronized. `EnsureSuperAdmin` checks role alone. Evaluate and test endpoint-specific eligibility rather than claiming uniform disabled-user enforcement (API2/API5).
 
+## Public demo-request endpoint
+
+`POST /api/demo-requests` is a narrowly scoped unauthenticated intake route. It rejects unexpected fields, bounds the JSON body to 4096 bytes, validates types and content, limits requests to 3/minute per IP and 100/minute globally, and reserves normalized request fingerprints for 10 minutes. The landing page cannot choose email recipients or headers. Notifications are disabled by default; when enabled, the endpoint skips log/array mailers to avoid recording submitted contact data in application logs. Use shared atomic cache storage across backend instances for both throttling and duplicate reservations. CORS uses exact configured origins plus `https://transpory.online`; it does not use wildcard origins. Production behavior still depends on the Render environment, proxy/IP configuration, cache driver, and mail settings and has not been verified live.
+
 ## Review Targets, Not Proven Exploits
 
 Child-link ownership checks precede the transaction without locking; concurrent first claims need a regression. Import parent lookup by CIN or email does not universally constrain role; request validation alone does not prove correct parent identity. Capacity checks can race. These require targeted tests before declaring full protection. Stripe retries of failed events are suppressed as duplicates; see [BUSINESS_RULES.md](BUSINESS_RULES.md).

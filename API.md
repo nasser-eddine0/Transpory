@@ -6,6 +6,12 @@ Realtime note: MySQL is authoritative for access-changing mutations. Membership 
 
 Source snapshot: 2026-10-13. Inventory follows `bus-backend/routes/api.php` and its controllers under `app/Http/Controllers/Api`. Paths below include `/api`; no API version prefix. Source-verified contracts, not live endpoint test results. Related: [SECURITY.md](SECURITY.md), [BUSINESS_RULES.md](BUSINESS_RULES.md), [TESTING.md](TESTING.md).
 
+## Public landing-page demo request
+
+`POST /api/demo-requests` is the only new public business endpoint. It requires no authentication and accepts JSON with exactly `schoolName` (string, trimmed, max 160), `city` (string, trimmed, max 40, Unicode letters/numbers/spaces/dot/apostrophe/hyphen), `email` (string, normalized lowercase, RFC email, max 254), and `fleetSize` (one of `1 à 9 véhicules`, `10 à 25 véhicules`, `26 à 50 véhicules`, `Plus de 50 véhicules`). Unknown keys, wrong types, control characters, missing values, and non-JSON bodies are rejected. The body limit is 4096 bytes. Validation failures return 422; oversized bodies 413; non-JSON bodies 415; per-IP/global throttling and duplicate fingerprints return 429; successful persisted requests return 201 `{message:"Demo request received."}`. A persistence failure returns a generic 503 and releases its duplicate reservation.
+
+Each accepted request is stored in `demo_requests` with status `new`. Notifications are opt-in with `DEMO_REQUEST_NOTIFICATIONS_ENABLED` (default false) and use a fixed internal recipient from `DEMO_REQUESTS_RECIPIENT`; visitor fields cannot choose mail routing or headers. Log and array mailers are never used by this endpoint. Notification failure is logged without personal data and does not remove the lead. CORS permits the exact `https://transpory.online` origin plus explicitly configured `FRONTEND_URLS`/`FRONTEND_URL` origins. Configure the landing build's public `VITE_DEMO_REQUEST_URL` as the verified backend base URL plus `/api/demo-requests`.
+
 ## Shared Contract
 
 Send `Accept: application/json`; JSON requests use `Content-Type: application/json`, uploads use multipart. Authenticated requests send `Authorization: Bearer <token>`. IDs often serialize as strings; raw School/audit responses use Eloquent serialization. Do not impose a uniform envelope. Empty keyed collections can serialize as `[]`.

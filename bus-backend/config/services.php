@@ -18,6 +18,11 @@ return [
         'key' => env('POSTMARK_API_KEY'),
     ],
 
+    'demo_requests' => [
+        'recipient' => env('DEMO_REQUESTS_RECIPIENT'),
+        'notifications_enabled' => filter_var(env('DEMO_REQUEST_NOTIFICATIONS_ENABLED', false), FILTER_VALIDATE_BOOL),
+    ],
+
     'resend' => [
         'key' => env('RESEND_API_KEY'),
     ],
