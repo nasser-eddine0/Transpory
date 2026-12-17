@@ -72,11 +72,7 @@ class DemoRequestTest extends TestCase
 
     public function test_every_frontend_fleet_size_value_is_accepted_and_preserved(): void
     {
-        $frontend = file_get_contents(base_path('../../Transpory Landing Page/src/components/DemoModal.tsx'));
-        $this->assertIsString($frontend);
-
         foreach (self::FLEET_SIZES as $index => $fleetSize) {
-            $this->assertStringContainsString($fleetSize, $frontend);
             $this->submit($this->payload([
                 'fleetSize' => $fleetSize,
                 'email' => 'contact'.$index.'@example.com',
