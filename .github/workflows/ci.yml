@@ -39,7 +39,19 @@ jobs:
           APP_DEBUG: 'false'
           DB_CONNECTION: sqlite
           DB_DATABASE: ':memory:'
-        run: php artisan test --do-not-cache-result
+        run: |
+          mkdir -p test-results
+          set -o pipefail
+          php artisan test --do-not-cache-result 2>&1 | tee test-results/laravel-tests.log
+
+      - name: Upload Laravel test output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: laravel-test-output
+          path: bus-backend/test-results/laravel-tests.log
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Set up Node
         uses: actions/setup-node@v4
