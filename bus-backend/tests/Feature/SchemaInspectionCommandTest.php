@@ -97,6 +97,10 @@ class SchemaInspectionCommandTest extends TestCase
 
     public function test_foreign_key_target_metadata_and_compatibility_are_reported_without_sensitive_values(): void
     {
+        $driver = DB::connection()->getDriverName();
+        $expectedType = $driver === 'pgsql' ? 'bigint' : 'integer';
+        $expectedIdentity = $driver === 'pgsql' ? 'no' : 'not_applicable';
+        $expectedDefault = $driver === 'pgsql' ? 'sequence' : 'none';
         $previousAppKey = getenv('APP_KEY');
         $previousDbUrl = getenv('DB_URL');
         putenv('APP_KEY=FK_METADATA_APP_KEY_SENTINEL');
@@ -111,12 +115,14 @@ class SchemaInspectionCommandTest extends TestCase
             $previousDbUrl === false ? putenv('DB_URL') : putenv('DB_URL='.$previousDbUrl);
         }
 
+        foreach (['schools', 'users', 'trips', 'buses'] as $table) {
+            $this->assertStringContainsString(
+                "[schema-inspection] fk_target table={$table} column=id exists=yes data_type={$expectedType} nullable=no primary_key=yes identity={$expectedIdentity} default_class={$expectedDefault}",
+                $output
+            );
+        }
         $this->assertStringContainsString(
-            '[schema-inspection] fk_target table=schools column=id exists=yes data_type=integer nullable=no primary_key=yes identity=not_applicable default_class=none',
-            $output
-        );
-        $this->assertStringContainsString(
-            'fk_compatibility migration=2026_11_29_000002_create_trip_driver_assignments_table column=trip_driver_assignments.trip_id source_nullable=no target=trips.id expected_type=integer actual_type=integer target_primary_key=yes fk_compatibility=yes',
+            "fk_compatibility migration=2026_11_29_000002_create_trip_driver_assignments_table column=trip_driver_assignments.trip_id source_nullable=no target=trips.id expected_type={$expectedType} actual_type={$expectedType} target_primary_key=yes fk_compatibility=yes",
             $output
         );
         $this->assertStringNotContainsString('FK_METADATA_APP_KEY_SENTINEL', $output);
@@ -143,12 +149,16 @@ class SchemaInspectionCommandTest extends TestCase
             $table->index('marker', 'trip_driver_assignments_one_open_per_trip');
         });
 
+        $schemaName = DB::connection()->getDriverName() === 'pgsql'
+            ? DB::selectOne('SELECT current_schema() AS schema_name')->schema_name
+            : 'main';
+
         $this->captureInspectionQueries();
         $this->assertSame(0, Artisan::call('schema:inspect-pending-migrations'));
         $output = Artisan::output();
 
         $this->assertStringContainsString(
-            '[schema-inspection] index_name=trip_driver_assignments_one_open_per_trip collision=yes object_type=index schema=main table=schema_inspection_index_fixture',
+            "[schema-inspection] index_name=trip_driver_assignments_one_open_per_trip collision=yes object_type=index schema={$schemaName} table=schema_inspection_index_fixture",
             $output
         );
         $this->assertStringContainsString(
