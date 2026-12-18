@@ -7,6 +7,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use App\Console\Commands\InspectPendingMigrationSchema;
 use Tests\TestCase;
 
 class SchemaInspectionCommandTest extends TestCase
@@ -50,7 +51,9 @@ class SchemaInspectionCommandTest extends TestCase
     {
         $schoolSentinel = 'SCHEMA_INSPECTION_PRIVATE_SCHOOL_SENTINEL';
         $emailSentinel = 'schema-inspection-private@example.invalid';
+        $schoolId = 918273645;
         DB::table('schools')->insert([
+            'id' => $schoolId,
             'name' => $schoolSentinel,
             'subdomain' => 'schema-inspection-sentinel',
             'email' => $emailSentinel,
@@ -84,10 +87,114 @@ class SchemaInspectionCommandTest extends TestCase
         $this->assertStringContainsString('migration 2026_12_17_000001_create_demo_requests_table recorded=yes', $output);
         $this->assertStringNotContainsString($schoolSentinel, $output);
         $this->assertStringNotContainsString($emailSentinel, $output);
+        $this->assertStringNotContainsString((string) $schoolId, $output);
         $this->assertStringNotContainsString('APP_KEY_SCHEMA_SECRET_SENTINEL', $output);
         $this->assertStringNotContainsString('DB_URL_SCHEMA_SECRET_SENTINEL', $output);
         $this->assertSame($schoolCountBefore, DB::table('schools')->count());
         $this->assertSame($ledgerCountBefore, DB::table('migrations')->count());
+        $this->assertOnlyReadQueries($this->inspectionQueries);
+    }
+
+    public function test_foreign_key_target_metadata_and_compatibility_are_reported_without_sensitive_values(): void
+    {
+        $driver = DB::connection()->getDriverName();
+        $expectedType = $driver === 'pgsql' ? 'bigint' : 'integer';
+        $expectedIdentity = $driver === 'pgsql' ? 'no' : 'not_applicable';
+        $expectedDefault = $driver === 'pgsql' ? 'sequence' : 'none';
+        $previousAppKey = getenv('APP_KEY');
+        $previousDbUrl = getenv('DB_URL');
+        putenv('APP_KEY=FK_METADATA_APP_KEY_SENTINEL');
+        putenv('DB_URL=FK_METADATA_DB_URL_SENTINEL');
+        $this->captureInspectionQueries();
+
+        try {
+            $this->assertSame(0, Artisan::call('schema:inspect-pending-migrations'));
+            $output = Artisan::output();
+        } finally {
+            $previousAppKey === false ? putenv('APP_KEY') : putenv('APP_KEY='.$previousAppKey);
+            $previousDbUrl === false ? putenv('DB_URL') : putenv('DB_URL='.$previousDbUrl);
+        }
+
+        foreach (['schools', 'users', 'trips', 'buses'] as $table) {
+            $this->assertStringContainsString(
+                "[schema-inspection] fk_target table={$table} column=id exists=yes data_type={$expectedType} nullable=no primary_key=yes identity={$expectedIdentity} default_class={$expectedDefault}",
+                $output
+            );
+        }
+        $this->assertStringContainsString(
+            "fk_compatibility migration=2026_11_29_000002_create_trip_driver_assignments_table column=trip_driver_assignments.trip_id source_nullable=no target=trips.id expected_type={$expectedType} actual_type={$expectedType} target_primary_key=yes fk_compatibility=yes",
+            $output
+        );
+        $this->assertStringNotContainsString('FK_METADATA_APP_KEY_SENTINEL', $output);
+        $this->assertStringNotContainsString('FK_METADATA_DB_URL_SENTINEL', $output);
+        $this->assertStringNotContainsString('SCHEMA_INSPECTION_PRIVATE', $output);
+        $this->assertStringNotContainsString('41001', $output);
+        $this->assertSame(16, substr_count($output, '[schema-inspection] fk_compatibility migration='));
+        $this->assertOnlyReadQueries($this->inspectionQueries);
+
+        $compatibility = new \ReflectionMethod(InspectPendingMigrationSchema::class, 'isCompatibleForeignKeyTarget');
+        $compatibility->setAccessible(true);
+        $this->assertTrue($compatibility->invoke(null, 'pgsql', 'bigint', true));
+        $this->assertFalse($compatibility->invoke(null, 'pgsql', 'integer', true));
+        $this->assertFalse($compatibility->invoke(null, 'pgsql', 'bigint', false));
+    }
+
+    public function test_all_pending_index_names_are_checked_globally_for_collisions(): void
+    {
+        DB::statement('DROP INDEX IF EXISTS trip_driver_assignments_one_open_per_trip');
+        DB::statement('DROP INDEX IF EXISTS trip_handovers_one_open_per_trip');
+        Schema::create('schema_inspection_index_fixture', function ($table): void {
+            $table->id();
+            $table->string('marker');
+            $table->index('marker', 'trip_driver_assignments_one_open_per_trip');
+        });
+
+        $schemaName = DB::connection()->getDriverName() === 'pgsql'
+            ? DB::selectOne('SELECT current_schema() AS schema_name')->schema_name
+            : 'main';
+
+        $this->captureInspectionQueries();
+        $this->assertSame(0, Artisan::call('schema:inspect-pending-migrations'));
+        $output = Artisan::output();
+
+        $this->assertStringContainsString(
+            "[schema-inspection] index_name=trip_driver_assignments_one_open_per_trip collision=yes object_type=index schema={$schemaName} table=schema_inspection_index_fixture",
+            $output
+        );
+        $this->assertStringContainsString(
+            '[schema-inspection] index_name=trip_handovers_one_open_per_trip collision=no',
+            $output
+        );
+        $pendingIndexNames = [
+            'whatsapp_accounts_pkey',
+            'whatsapp_accounts_user_id_unique',
+            'whatsapp_accounts_bsuid_hash_unique',
+            'whatsapp_accounts_destination_e164_hash_unique',
+            'whatsapp_accounts_reverify_at_index',
+            'whatsapp_accounts_revoked_at_index',
+            'whatsapp_accounts_school_id_status_index',
+            'whatsapp_link_tokens_pkey',
+            'whatsapp_link_tokens_user_id_unique',
+            'whatsapp_link_tokens_token_hash_unique',
+            'whatsapp_link_tokens_expires_at_index',
+            'whatsapp_link_tokens_claim_idx',
+            'trip_driver_assignments_pkey',
+            'trip_driver_assignments_school_id_trip_id_to_at_index',
+            'trip_driver_assignments_school_id_driver_id_to_at_index',
+            'trip_handovers_pkey',
+            'trip_handovers_school_id_trip_id_status_index',
+            'trip_handovers_school_id_to_driver_id_status_index',
+            'trip_handovers_status_expires_at_escalated_at_index',
+            'trip_driver_assignments_one_open_per_trip',
+            'trip_handovers_one_open_per_trip',
+            'demo_requests_pkey',
+            'demo_requests_email_created_at_index',
+        ];
+        foreach ($pendingIndexNames as $indexName) {
+            $this->assertStringContainsString("[schema-inspection] index_name={$indexName} ", $output);
+        }
+        $this->assertSame(count($pendingIndexNames), substr_count($output, '[schema-inspection] index_name='));
+        $this->assertStringNotContainsString('marker', $output);
         $this->assertOnlyReadQueries($this->inspectionQueries);
     }
 
