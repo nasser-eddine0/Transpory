@@ -12,6 +12,29 @@ if [ -z "$APP_KEY" ]; then
     exit 1
 fi
 
+MIGRATION_MODE="${MIGRATION_MODE-off}"
+case "$MIGRATION_MODE" in
+    off|status|migrate)
+        ;;
+    *)
+        echo "[BusTracker Startup Error] Invalid MIGRATION_MODE. Allowed values are: off, status, migrate." >&2
+        exit 1
+        ;;
+esac
+
+case "$MIGRATION_MODE" in
+    status)
+        echo "[migration] mode=status"
+        echo "[migration] checking Laravel migration status"
+        php artisan migrate:status
+        ;;
+    migrate)
+        echo "[migration] mode=migrate"
+        echo "[migration] applying pending Laravel migrations"
+        php artisan migrate --force
+        ;;
+esac
+
 echo "[BusTracker] Preparing runtime environment on port ${PORT}..."
 
 # Substitute only ${PORT} from template, preserving all Nginx variables ($uri, $fastcgi_script_name, etc.)
