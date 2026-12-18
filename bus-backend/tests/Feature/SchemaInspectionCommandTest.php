@@ -16,6 +16,28 @@ class SchemaInspectionCommandTest extends TestCase
 
     private array $inspectionQueries = [];
 
+    public function test_postgres_server_version_is_reported_with_a_read_only_query(): void
+    {
+        $driver = DB::connection()->getDriverName();
+        $expectedVersion = $driver === 'pgsql'
+            ? (string) DB::selectOne("SELECT current_setting('server_version_num') AS server_version_num")->server_version_num
+            : 'not_applicable';
+
+        $this->captureInspectionQueries();
+
+        $this->assertSame(0, Artisan::call('schema:inspect-pending-migrations'));
+        $output = Artisan::output();
+
+        $this->assertStringContainsString(
+            '[schema-inspection] postgres_server_version_num='.$expectedVersion,
+            $output
+        );
+        if ($driver === 'pgsql') {
+            $this->assertMatchesRegularExpression('/^[0-9]+$/', $expectedVersion);
+        }
+        $this->assertOnlyReadQueries($this->inspectionQueries);
+    }
+
     public function test_absent_tables_are_reported_and_never_queried_for_rows(): void
     {
         foreach ([
