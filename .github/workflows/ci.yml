@@ -32,6 +32,10 @@ jobs:
         working-directory: bus-backend
         run: find app tests config routes database -name '*.php' -print0 | xargs -0 -n1 php -l
 
+      - name: Render migration mode dispatch tests
+        working-directory: bus-backend
+        run: sh tests/scripts/entrypoint_migration_mode_test.sh
+
       - name: Laravel tests
         working-directory: bus-backend
         env:

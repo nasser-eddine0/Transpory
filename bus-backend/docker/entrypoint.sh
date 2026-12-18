@@ -12,12 +12,13 @@ if [ -z "$APP_KEY" ]; then
     exit 1
 fi
 
+# BEGIN MIGRATION MODE DISPATCH
 MIGRATION_MODE="${MIGRATION_MODE-off}"
 case "$MIGRATION_MODE" in
-    off|status|migrate)
+    off|status|inspect|migrate)
         ;;
     *)
-        echo "[BusTracker Startup Error] Invalid MIGRATION_MODE. Allowed values are: off, status, migrate." >&2
+        echo "[BusTracker Startup Error] Invalid MIGRATION_MODE. Allowed values are: off, status, inspect, migrate." >&2
         exit 1
         ;;
 esac
@@ -28,12 +29,18 @@ case "$MIGRATION_MODE" in
         echo "[migration] checking Laravel migration status"
         php artisan migrate:status
         ;;
+    inspect)
+        echo "[migration] mode=inspect"
+        echo "[schema-inspection] running read-only schema inventory"
+        php artisan schema:inspect-pending-migrations
+        ;;
     migrate)
         echo "[migration] mode=migrate"
         echo "[migration] applying pending Laravel migrations"
         php artisan migrate --force
         ;;
 esac
+# END MIGRATION MODE DISPATCH
 
 echo "[BusTracker] Preparing runtime environment on port ${PORT}..."
 
