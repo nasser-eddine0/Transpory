@@ -132,6 +132,8 @@ class InspectPendingMigrationSchema extends Command
         try {
             $this->line('[schema-inspection] access=read-only');
 
+            $this->reportPostgresServerVersion($driver);
+
             $tableExists = [];
             foreach (self::TABLES as $table) {
                 $tableExists[$table] = $schema->hasTable($table);
@@ -199,6 +201,24 @@ class InspectPendingMigrationSchema extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    private function reportPostgresServerVersion(string $driver): void
+    {
+        if ($driver !== 'pgsql') {
+            $this->line('[schema-inspection] postgres_server_version_num=not_applicable');
+
+            return;
+        }
+
+        $row = DB::selectOne("SELECT current_setting('server_version_num') AS server_version_num");
+        $version = (string) ($row->server_version_num ?? '');
+
+        if (preg_match('/^\\d+$/', $version) !== 1) {
+            throw new \RuntimeException('PostgreSQL server version metadata was unavailable.');
+        }
+
+        $this->line('[schema-inspection] postgres_server_version_num='.$version);
     }
 
     private function reportForeignKeyTargets(string $driver): void
