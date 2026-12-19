@@ -65,8 +65,9 @@ test("analytics unavailable state offers retry and never substitutes zero metric
   });
   await page.getByRole("button", { name: "Landing / Analytics", exact: true }).click();
   await expect(page.getByRole("alert")).toBeVisible();
+  const attemptsBeforeRetry = attempts;
   await page.getByRole("button", { name: "Retry" }).click();
-  await expect.poll(() => attempts).toBe(2);
+  await expect.poll(() => attempts).toBe(attemptsBeforeRetry + 1);
   await expect(page.getByText("Unavailable", { exact: true }).first()).toBeVisible();
 });
 
