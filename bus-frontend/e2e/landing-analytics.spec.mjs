@@ -84,6 +84,16 @@ test("analytics exposes loading and empty states", async ({ page }) => {
   await expect(page.getByText("No analytics data for this period.").first()).toBeVisible();
 });
 
+test("analytics never renders malformed conversion values", async ({ page }) => {
+  await openSuperAdmin(page, {
+    "/super-admin/landing/analytics": async (route) => route.fulfill({ json: { ...analytics, metrics: { pageViews: 79, visits: 76, demoRequests: 3, demoRequestsPerPageView: "NaN" } } }),
+  });
+  await page.getByRole("button", { name: "Landing / Analytics", exact: true }).click();
+  await expect(page.getByText("Unavailable", { exact: true })).toBeVisible();
+  await expect(page.getByText("NaN", { exact: false })).toHaveCount(0);
+  await expect(page.getByText("Infinity", { exact: false })).toHaveCount(0);
+});
+
 test("demo request search, detail, and status changes use authenticated API endpoints", async ({ page }) => {
   const calls = [];
   let updated = { ...lead };

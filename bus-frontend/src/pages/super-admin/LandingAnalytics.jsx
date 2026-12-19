@@ -5,6 +5,16 @@ import PanelCard from "../../components/ui/PanelCard";
 import SectionHeader from "../../components/ui/SectionHeader";
 import { landingCopy } from "./landingCopy";
 
+function finiteConversion(value, pageViews) {
+  if (value === null || value === undefined || pageViews === null || pageViews === undefined) return null;
+
+  const numericValue = Number(value);
+  const numericPageViews = Number(pageViews);
+  if (!Number.isFinite(numericValue) || !Number.isFinite(numericPageViews) || numericPageViews <= 0) return null;
+
+  return numericValue;
+}
+
 function LandingAnalytics({ lang = "en" }) {
   const copy = landingCopy[lang] || landingCopy.en;
   const [range, setRange] = useState("7d");
@@ -33,12 +43,17 @@ function LandingAnalytics({ lang = "en" }) {
     series: [{ data: (data?.trend || []).map((point) => point.count) }],
   }), [data]);
 
-  const metric = (value) => value === null || value === undefined ? copy.visitsUnavailable : new Intl.NumberFormat(lang || "en").format(value);
+  const metric = (value) => {
+    if (value === null || value === undefined) return copy.visitsUnavailable;
+    const numericValue = Number(value);
+    return Number.isFinite(numericValue) ? new Intl.NumberFormat(lang || "en").format(numericValue) : copy.visitsUnavailable;
+  };
+  const conversion = finiteConversion(data?.metrics?.demoRequestsPerPageView, data?.metrics?.pageViews);
   const cards = [
-    [copy.pageViews, data?.metrics?.pageViews, copy.sampled],
-    [copy.visits, data?.metrics?.visits, copy.visitsHelp],
-    [copy.demoLeads, data?.metrics?.demoRequests, ""],
-    [copy.perPageView, data?.metrics?.demoRequestsPerPageView === null || data?.metrics?.demoRequestsPerPageView === undefined ? null : `${data.metrics.demoRequestsPerPageView}%`, copy.requestsHelp],
+    [copy.pageViews, data?.metrics?.pageViews, copy.sampled, false],
+    [copy.visits, data?.metrics?.visits, copy.visitsHelp, false],
+    [copy.demoLeads, data?.metrics?.demoRequests, "", false],
+    [copy.perPageView, conversion, copy.requestsHelp, true],
   ];
 
   const breakdown = (title, rows, key) => (
@@ -59,7 +74,7 @@ function LandingAnalytics({ lang = "en" }) {
       {data?.analyticsStatus === "stale" && <p role="status" className="rounded-2xl bg-amber-50 p-4 text-sm font-semibold text-amber-800">{copy.stale}</p>}
       {(error || data?.analyticsStatus === "unavailable") && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-rose-50 p-4 text-sm text-rose-800"><span>{copy.unavailable}</span><button type="button" onClick={load} className="font-bold underline">{copy.retry}</button></div>}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {cards.map(([label, value, helper]) => <PanelCard key={label}><p className="text-sm font-bold text-muted">{label}</p><p className="mt-2 text-3xl font-extrabold text-main">{loading ? "…" : metric(value)}</p>{helper && <p className="mt-2 text-xs leading-5 text-muted">{helper}</p>}</PanelCard>)}
+        {cards.map(([label, value, helper, percentage]) => <PanelCard key={label}><p className="text-sm font-bold text-muted">{label}</p><p className="mt-2 text-3xl font-extrabold text-main">{loading ? "…" : `${metric(value)}${percentage && value !== null ? "%" : ""}`}</p>{helper && <p className="mt-2 text-xs leading-5 text-muted">{helper}</p>}</PanelCard>)}
       </div>
       {data?.sampleInterval > 1 && <p className="text-xs text-muted">{copy.sampled}</p>}
       <ChartCard title={copy.trend} tone="line" categories={chart.categories} series={chart.series} seriesLabels={[copy.pageViews]} />
