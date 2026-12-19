@@ -90,3 +90,8 @@ Executed on 2026-10-13:
 ## Dashboard Reload Fix Verification
 
 On 2026-10-13, the subsequent authorized code fix added `test_dashboard_reload_preserves_todays_active_trip_and_attendance`. It failed before the fix because dashboard GET returned a null activeTripId after completing the active trip. After removing the invalid cleanup branch, `php artisan test` passed: **66 tests, 243 assertions**, using the configured SQLite memory database. PHP syntax checks passed for DriverController.php and TripControllerTest.php. No frontend code changed; frontend build/lint were not rerun for this backend-only fix. Firebase was mocked, so live projection behavior remains unverified.
+# Landing analytics and demo lead management checks
+
+Run `php artisan test --filter=SuperAdminLandingAnalyticsTest` for access control, lead search/pagination/status auditing, unchanged public intake, Cloudflare aggregation and conversion, range validation/cache separation, unavailable and stale provider behavior.
+
+Run `npm run test:e2e -- e2e/landing-analytics.spec.mjs` from `bus-frontend` for analytics loading/data/ranges/retry and lead search/pagination/details/status interactions. These browser checks use synthetic fixtures and do not contact Cloudflare or production.

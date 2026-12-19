@@ -169,3 +169,13 @@ Parent student: id/name/grade/address/parentId/parentName/parentEmail/parentPhon
 No universal active-account guard covers common endpoints. Firebase reads are school-wide despite parent REST restrictions. Parent linking prechecks are not locked; import-preview parent identity and registration-code uniqueness are not fully validated before persistence. Finalization accepts subsets/duplicate student entries and has no concurrency lock around its active-state check. Nullable student fields and absent relationships require tests. See SECURITY and TESTING for priorities; these documentation findings were not auto-fixed.
 
 Non-API routes: Laravel `/` serves welcome; `/up` is the configured health route. `DriverController::startTrip` is not the start route target; the routed implementation is TripController::start. No route CRUD, historical GPS API, or archive endpoint appears in routes/api.php.
+# Super Admin landing analytics and demo requests
+
+All routes below require an authenticated active Super Admin (`auth:sanctum` plus the existing `super_admin` middleware). They return no data to School Admin, Parent, Driver, inactive, or unauthenticated accounts.
+
+- `GET /api/super-admin/landing/analytics?range=today|7d|30d` returns Cloudflare Web Analytics RUM aggregates for `transpory.online`, plus the persisted demo-request count for the same UTC interval. Cloudflare access is server-to-server only. Page views use the RUM pageload group `count`; visits use Cloudflare's referrer-based `sum.visits` definition and do not represent unique people or sessions. `demoRequestsPerPageView` is the demo request count divided by RUM page views, expressed as a percentage. When the provider is unavailable, page-view/visit/conversion values are `null` and `analyticsStatus` is `unavailable`; a last-good cached aggregate may be returned as `stale`.
+- `GET /api/super-admin/demo-requests` provides newest-first pagination (`per_page` 1–50; default 20) and optional bounded `search`, `status`, `city`, `date_from`, and `date_to` filters.
+- `GET /api/super-admin/demo-requests/{id}` returns one lead.
+- `PATCH /api/super-admin/demo-requests/{id}/status` accepts only `new`, `contacted`, `qualified`, `won`, or `lost`; status changes are recorded through the existing audit logger without putting lead email in the description.
+
+The public `POST /api/demo-requests` intake contract is unchanged.

@@ -2,10 +2,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import {
   FiActivity,
+  FiBarChart2,
   FiCreditCard,
   FiEdit2,
   FiFileText,
   FiGrid,
+  FiInbox,
   FiLink,
   FiLock,
   FiPlus,
@@ -24,6 +26,8 @@ import api from "../api/axios";
 import { useAuth } from "../context/AuthContextObject";
 import { useLanguage } from "../i18n";
 import SuperAdminAccount from "./SuperAdminAccount";
+import LandingAnalytics from "./super-admin/LandingAnalytics";
+import DemoRequests from "./super-admin/DemoRequests";
 
 const emptySchoolForm = {
   name: "",
@@ -56,6 +60,8 @@ const navItemsConfig = [
   { id: "users", icon: FiUsers, en: "Users", fr: "Administrateurs", ar: "المدراء والحسابات" },
   { id: "security", icon: FiShield, en: "Security", fr: "Sécurité & 2FA", ar: "الأمان والمصادقة الثنائية" },
   { id: "settings", icon: FiSettings, en: "Settings", fr: "Paramètres", ar: "الإعدادات" },
+  { id: "landingAnalytics", icon: FiBarChart2, en: "Landing / Analytics", fr: "Landing / Analytique", ar: "Landing / Analytics" },
+  { id: "demoRequests", icon: FiInbox, en: "Demo Requests", fr: "Demandes de démo", ar: "طلبات العرض" },
 ];
 
 function normalizeSchool(school) {
@@ -947,6 +953,8 @@ function SuperAdminDashboard() {
           {activeView === "users" ? renderUsers() : null}
           {activeView === "security" ? <div className="space-y-8"><SuperAdminAccount key="security" security /><h2 className="text-lg font-bold">Security audit records</h2>{renderAudit()}</div> : null}
           {activeView === "settings" ? renderSettings() : null}
+          {activeView === "landingAnalytics" ? <LandingAnalytics lang={consoleLang || "en"} /> : null}
+          {activeView === "demoRequests" ? <DemoRequests lang={consoleLang || "en"} /> : null}
         </section>
       </div>
 

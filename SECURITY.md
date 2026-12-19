@@ -69,3 +69,9 @@ Always derive tenant ownership from authenticated context; explicit scope is man
 Student names, contact details, CIN, registration codes, home coordinates and attendance are sensitive. Restrict log/export access, minimize retention, establish deletion and consent policies, and review external sharing (maps, chat, Stripe). No Moroccan privacy-law compliance claim is made. Browser map requests reach external tile providers; user chat history can reach xAI when configured.
 
 Production review must cover HTTPS/WSS, debug disabled, allowed origins, token expiry/revocation, dependency advisories, least-privilege service accounts/database users, protected backups with restore tests, log rotation, and monitored failure recovery. These are verification requirements, not confirmed deployment properties. Test priorities are in [TESTING.md](TESTING.md).
+# Landing analytics and lead access
+
+- Cloudflare Analytics API access is configured only in Laravel server environment (`CLOUDFLARE_ANALYTICS_API_TOKEN`). Never place this token in a Vite/client variable or return it to the frontend.
+- Landing analytics endpoints and demo lead management remain inside the authenticated active Super Admin route group. The backend role middleware is authoritative; frontend navigation is not an access control.
+- Demo lead status auditing stores only the old/new status in audit values and uses a generic description. Do not log lead email addresses or raw Cloudflare responses.
+- Cloudflare failures must remain explicitly unavailable or stale; they must not be presented as zero traffic.

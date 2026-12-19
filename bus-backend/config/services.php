@@ -23,6 +23,13 @@ return [
         'notifications_enabled' => filter_var(env('DEMO_REQUEST_NOTIFICATIONS_ENABLED', false), FILTER_VALIDATE_BOOL),
     ],
 
+    'cloudflare_analytics' => [
+        'account_id' => env('CLOUDFLARE_ACCOUNT_ID'),
+        'api_token' => env('CLOUDFLARE_ANALYTICS_API_TOKEN'),
+        'host' => env('CLOUDFLARE_ANALYTICS_HOST', 'transpory.online'),
+        'cache_minutes' => (int) env('CLOUDFLARE_ANALYTICS_CACHE_MINUTES', 10),
+    ],
+
     'resend' => [
         'key' => env('RESEND_API_KEY'),
     ],

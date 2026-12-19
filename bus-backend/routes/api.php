@@ -12,6 +12,8 @@ use App\Http\Controllers\Api\StripeWebhookController;
 use App\Http\Controllers\Api\SuperAdmin\AuditLogController;
 use App\Http\Controllers\Api\SuperAdmin\AccountController;
 use App\Http\Controllers\Api\SuperAdmin\FirebaseSyncController;
+use App\Http\Controllers\Api\SuperAdmin\LandingAnalyticsController;
+use App\Http\Controllers\Api\SuperAdmin\ManagedDemoRequestController;
 use App\Http\Controllers\Api\SuperAdmin\SchoolController;
 use App\Http\Controllers\Api\TripController;
 use App\Http\Controllers\Api\TripHandoverController;
@@ -38,6 +40,10 @@ Route::middleware(['auth:sanctum', 'school.owner'])->group(function () {
     Route::get('/firebase-token', [AuthController::class, 'firebaseToken']);
 
     Route::middleware('super_admin')->prefix('super-admin')->group(function () {
+        Route::get('/landing/analytics', [LandingAnalyticsController::class, 'show'])->middleware('throttle:10,1');
+        Route::get('/demo-requests', [ManagedDemoRequestController::class, 'index']);
+        Route::get('/demo-requests/{demoRequest}', [ManagedDemoRequestController::class, 'show'])->whereNumber('demoRequest');
+        Route::patch('/demo-requests/{demoRequest}/status', [ManagedDemoRequestController::class, 'updateStatus'])->whereNumber('demoRequest');
         Route::get('/account', [AccountController::class, 'show']);
         Route::put('/account', [AccountController::class, 'update']);
         Route::put('/account/password', [AccountController::class, 'password'])->middleware('throttle:5,1');
